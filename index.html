@@ -6,92 +6,98 @@
   <title>Sistema de Conocimiento</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
-      padding: 24px; font-family: system-ui, sans-serif; background: #f2f5f9; color: #203047; }
-    main { width: min(100%, 480px); padding: clamp(24px, 6vw, 40px);
+    body { margin: 0; padding: 24px; font-family: system-ui, sans-serif;
+      color: #203047; background: #f2f5f9; }
+    main { max-width: 760px; margin: 6vh auto; padding: clamp(24px, 5vw, 40px);
       background: white; border-radius: 16px; box-shadow: 0 8px 30px #20304718; }
     h1 { margin: 0 0 12px; font-size: clamp(1.8rem, 5vw, 2.5rem); }
     p { line-height: 1.5; }
-    label { display: block; margin: 16px 0 6px; font-weight: 600; }
-    input { width: 100%; padding: 12px; border: 1px solid #9aa8bb; border-radius: 8px; font: inherit; }
-    .acciones { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
-    button { padding: 11px 20px; border: 0; border-radius: 8px; font: inherit;
-      font-weight: 600; cursor: pointer; background: #174d9b; color: white; }
-    #salir { background: #e3e8ef; color: #203047; }
+    button { padding: 10px 18px; border: 0; border-radius: 8px; font: inherit;
+      background: #174d9b; color: white; cursor: pointer; }
     button:disabled { opacity: .6; cursor: wait; }
-    #mensaje { min-height: 1.5em; overflow-wrap: anywhere; }
+    .tabla { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px; border-bottom: 1px solid #d5dce5;
+      text-align: left; overflow-wrap: anywhere; }
+    th { background: #e8eef7; }
     .error { color: #a51c30; }
-    .correcto { color: #17643a; }
+    #mensaje { min-height: 1.5em; }
   </style>
 </head>
 <body>
   <main>
     <h1>Sistema de Conocimiento</h1>
-    <p>Ingresa los dos valores del registro para consultarlo.</p>
-    <form id="consulta">
-      <label for="fijo1">Fijo 1</label>
-      <input id="fijo1" required>
-      <label for="fijo2">Fijo 2</label>
-      <input id="fijo2" required>
-      <div class="acciones">
-        <button id="acceder" type="submit">Acceder</button>
-        <button id="salir" type="button">Salir</button>
-      </div>
-    </form>
+    <p>Listado de la tabla pokemon.</p>
+    <button id="actualizar" type="button">Actualizar listado</button>
     <p id="mensaje" role="status" aria-live="polite"></p>
+    <div class="tabla">
+      <table id="resultados" hidden>
+        <thead>
+          <tr><th scope="col">Fijo 1</th><th scope="col">Fijo 2</th></tr>
+        </thead>
+        <tbody id="filas"></tbody>
+      </table>
+    </div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    const formulario = document.getElementById('consulta');
-    const fijo1 = document.getElementById('fijo1');
-    const fijo2 = document.getElementById('fijo2');
-    const acceder = document.getElementById('acceder');
-    const salir = document.getElementById('salir');
-    const mensaje = document.getElementById('mensaje');
     const url = 'https://yemujqbiylpsjeviggtr.supabase.co';
     const llave = 'sb_publishable_2MMEzBxgkiVQJSDR5AsKfw_3h8KSym3';
+    const mensaje = document.getElementById('mensaje');
+    const filas = document.getElementById('filas');
+    const tabla = document.getElementById('resultados');
+    const actualizar = document.getElementById('actualizar');
     let cliente;
 
-    function mostrar(texto, clase = '') {
-      mensaje.textContent = texto;
-      mensaje.className = clase;
-    }
-
-    formulario.addEventListener('submit', async (evento) => {
-      evento.preventDefault();
-      const valor1 = fijo1.value.trim();
-      const valor2 = fijo2.value.trim();
-      if (!valor1 || !valor2) {
-        mostrar('Completa ambos campos.', 'error');
-        return;
-      }
-      mostrar('Revisando...');
-      acceder.disabled = true;
-      salir.disabled = true;
+    async function listar() {
+      mensaje.textContent = 'Listado...';
+      mensaje.className = '';
+      filas.replaceChildren();
+      tabla.hidden = true;
+      actualizar.disabled = true;
       try {
-        if (!window.supabase) throw new Error('Biblioteca no disponible');
+        if (!window.supabase) {
+          mensaje.textContent = 'No se pudo cargar la biblioteca. Revisa tu conexión e inténtalo de nuevo.';
+          mensaje.className = 'error';
+          return;
+        }
         if (!cliente) cliente = window.supabase.createClient(url, llave);
-        const { data, error } = await cliente.from('pokemon')
-          .select('fijo1, fijo2').eq('fijo1', valor1).eq('fijo2', valor2).limit(1);
-        if (error) throw error;
-        if (!data || data.length === 0) {
-          mostrar('No existe ese registro', 'error');
+        const contenido = document.createDocumentFragment();
+        let inicio = 0;
+        while (true) {
+          const { data, error } = await cliente.from('pokemon')
+            .select('fijo1, fijo2').order('fijo1').order('fijo2')
+            .range(inicio, inicio + 999);
+          if (error) throw error;
+          if (!data || data.length === 0) break;
+          for (const registro of data) {
+            const fila = document.createElement('tr');
+            for (const columna of ['fijo1', 'fijo2']) {
+              const celda = document.createElement('td');
+              celda.textContent = registro[columna] == null ? '' : String(registro[columna]);
+              fila.appendChild(celda);
+            }
+            contenido.appendChild(fila);
+          }
+          inicio += data.length;
+        }
+        if (inicio === 0) {
+          mensaje.textContent = 'No hay data';
         } else {
-          mostrar('Registro encontrado: ' + data[0].fijo1 + ' · ' + data[0].fijo2, 'correcto');
+          filas.appendChild(contenido);
+          tabla.hidden = false;
+          mensaje.textContent = 'Listado actualizado.';
         }
       } catch (error) {
-        mostrar('No se pudo consultar el registro. Revisa la conexión e inténtalo de nuevo.', 'error');
+        mensaje.textContent = 'No se pudo cargar el listado. Revisa la conexión e inténtalo de nuevo.';
+        mensaje.className = 'error';
       } finally {
-        acceder.disabled = false;
-        salir.disabled = false;
+        actualizar.disabled = false;
       }
-    });
+    }
 
-    salir.addEventListener('click', () => {
-      formulario.reset();
-      mostrar('Consulta cerrada.');
-      fijo1.focus();
-    });
+    actualizar.addEventListener('click', listar);
+    listar();
   </script>
 </body>
 </html>
