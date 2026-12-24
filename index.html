@@ -65,10 +65,16 @@
         const contenido = document.createDocumentFragment();
         let inicio = 0;
         while (true) {
-          const { data, error } = await cliente.from('pokemon')
-            .select('fijo1, fijo2').order('fijo1').order('fijo2')
+          const { data, error, count, status } = await cliente.from('pokemon')
+            .select('fijo1, fijo2', { count: 'exact' }).order('fijo1').order('fijo2')
             .range(inicio, inicio + 999);
-          if (error) throw error;
+          if (error) {
+            mensaje.textContent = status
+              ? 'No se pudo cargar el listado. Respuesta del servidor: HTTP ' + status + '.'
+              : 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
+            mensaje.className = 'error';
+            return;
+          }
           if (!data || data.length === 0) break;
           for (const registro of data) {
             const fila = document.createElement('tr');
@@ -80,6 +86,7 @@
             contenido.appendChild(fila);
           }
           inicio += data.length;
+          if (count !== null && count !== undefined && inicio >= count) break;
         }
         if (inicio === 0) {
           mensaje.textContent = 'No hay data';
