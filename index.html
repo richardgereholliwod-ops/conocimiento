@@ -3,29 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Acceso de sistema de Conocimiento</title>
+  <title>Sistema de Conocimiento</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; color: #202b3c; background: #f3f5f8; }
-    header { padding: 22px 6%; background: #fff; border-bottom: 4px solid #d52032; font-weight: 700; }
-    main { min-height: 75vh; display: grid; place-items: center; padding: 32px 20px; }
-    article { width: min(100%, 640px); padding: clamp(28px, 6vw, 56px); background: #fff; border-radius: 18px; box-shadow: 0 12px 36px #202b3c14; }
-    .etiqueta { color: #ad1727; font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-    h1 { margin: 14px 0; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.12; }
-    p { color: #506075; line-height: 1.6; }
-    footer { padding: 20px; text-align: center; color: #506075; font-size: .9rem; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+      padding: 24px; font-family: system-ui, sans-serif; background: #f2f5f9; color: #203047; }
+    main { width: min(100%, 480px); padding: clamp(24px, 6vw, 40px);
+      background: white; border-radius: 16px; box-shadow: 0 8px 30px #20304718; }
+    h1 { margin: 0 0 12px; font-size: clamp(1.8rem, 5vw, 2.5rem); }
+    p { line-height: 1.5; }
+    label { display: block; margin: 16px 0 6px; font-weight: 600; }
+    input { width: 100%; padding: 12px; border: 1px solid #9aa8bb; border-radius: 8px; font: inherit; }
+    .acciones { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+    button { padding: 11px 20px; border: 0; border-radius: 8px; font: inherit;
+      font-weight: 600; cursor: pointer; background: #174d9b; color: white; }
+    #salir { background: #e3e8ef; color: #203047; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #mensaje { min-height: 1.5em; overflow-wrap: anywhere; }
+    .error { color: #a51c30; }
+    .correcto { color: #17643a; }
   </style>
 </head>
 <body>
-  <header>Banco de la Nación · Innovación</header>
   <main>
-    <article>
-      <div class="etiqueta">Gestión del conocimiento</div>
-      <h1>Acceso de sistema de Conocimiento</h1>
-      <p>Espacio de innovación para consultar y compartir conocimiento institucional.</p>
-      <p>Vista preliminar del sistema.</p>
-    </article>
+    <h1>Sistema de Conocimiento</h1>
+    <p>Ingresa los dos valores del registro para consultarlo.</p>
+    <form id="consulta">
+      <label for="fijo1">Fijo 1</label>
+      <input id="fijo1" required>
+      <label for="fijo2">Fijo 2</label>
+      <input id="fijo2" required>
+      <div class="acciones">
+        <button id="acceder" type="submit">Acceder</button>
+        <button id="salir" type="button">Salir</button>
+      </div>
+    </form>
+    <p id="mensaje" role="status" aria-live="polite"></p>
   </main>
-  <footer>Banco de la Nación · Perú</footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const formulario = document.getElementById('consulta');
+    const fijo1 = document.getElementById('fijo1');
+    const fijo2 = document.getElementById('fijo2');
+    const acceder = document.getElementById('acceder');
+    const salir = document.getElementById('salir');
+    const mensaje = document.getElementById('mensaje');
+    const url = 'https://yemujqbiylpsjeviggtr.supabase.co';
+    const llave = 'sb_publishable_2MMEzBxgkiVQJSDR5AsKfw_3h8KSym3';
+    let cliente;
+
+    function mostrar(texto, clase = '') {
+      mensaje.textContent = texto;
+      mensaje.className = clase;
+    }
+
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const valor1 = fijo1.value.trim();
+      const valor2 = fijo2.value.trim();
+      if (!valor1 || !valor2) {
+        mostrar('Completa ambos campos.', 'error');
+        return;
+      }
+      mostrar('Revisando...');
+      acceder.disabled = true;
+      salir.disabled = true;
+      try {
+        if (!window.supabase) throw new Error('Biblioteca no disponible');
+        if (!cliente) cliente = window.supabase.createClient(url, llave);
+        const { data, error } = await cliente.from('pokemon')
+          .select('fijo1, fijo2').eq('fijo1', valor1).eq('fijo2', valor2).limit(1);
+        if (error) throw error;
+        if (!data || data.length === 0) {
+          mostrar('No existe ese registro', 'error');
+        } else {
+          mostrar('Registro encontrado: ' + data[0].fijo1 + ' · ' + data[0].fijo2, 'correcto');
+        }
+      } catch (error) {
+        mostrar('No se pudo consultar el registro. Revisa la conexión e inténtalo de nuevo.', 'error');
+      } finally {
+        acceder.disabled = false;
+        salir.disabled = false;
+      }
+    });
+
+    salir.addEventListener('click', () => {
+      formulario.reset();
+      mostrar('Consulta cerrada.');
+      fijo1.focus();
+    });
+  </script>
 </body>
 </html>
